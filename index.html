@@ -33,11 +33,11 @@
       </div>
     </a>
     <nav class="nav-links">
-      <a href="#panorama">360° 光追全景</a>
-      <a href="#explorer3d">实时 3D 漫游</a>
+      <a href="#film">沉浸短片</a>
+      <a href="#panorama">360° 全景</a>
+      <a href="#explorer3d">实时 3D</a>
       <a href="#gallery">光影画卷</a>
       <a href="#landmarks">建筑志</a>
-      <a href="#specs">技术规格</a>
       <a href="#explorer3d" class="nav-cta" id="navJump3d">进入 3D 场景</a>
     </nav>
   </header>
@@ -87,9 +87,9 @@
           以 1930 年代中期历史影像与建筑测绘资料为蓝本，按米制 1:1 重建外滩万国建筑博览群、雨后电车街景与黄浦江晨雾。支持 360° Cycles 光追全景沉浸体验与实时 WebGL 3D 自由漫游。
         </p>
         <div class="hero-actions">
-          <a href="#panorama" class="btn btn-primary">体验 360° 光追全景</a>
+          <a href="#film" class="btn btn-primary">▶ 观看 1935 沉浸短片 (1:51)</a>
+          <a href="#panorama" class="btn btn-secondary">体验 360° 光追全景</a>
           <a href="#explorer3d" class="btn btn-secondary" id="heroStart3d">开启实时 3D 漫游</a>
-          <a href="#gallery" class="btn btn-secondary">浏览 7 幅渲染画卷</a>
         </div>
       </div>
       <div class="hero-stats">
@@ -109,6 +109,48 @@
           <div class="stat-val">7.25 MB</div>
           <div class="stat-lbl">Draco 网页端 3D 模型</div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 0: 1935 Shanghai Documentary Short Film -->
+  <section class="section" id="film">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">00 / IMMERSIVE DOCUMENTARY FILM · 01:51</div>
+        <h2 class="section-title">重返 1935 · 沉浸式光影短片</h2>
+      </div>
+      <p class="section-lead">
+        全片基于本项目 Cycles 渲染画面与 360° 全景虚拟镜头摇移制作，配以中文纪录片旁白、双语字幕、晨光钢琴弦乐配乐及黄浦江汽笛、江海关报时钟声与复古电车铃声，带你用不到两分钟身临 1935 年清晨的外滩。
+      </p>
+    </div>
+
+    <div class="stage-shell">
+      <div class="film-wrap">
+        <video
+          id="introVideo"
+          class="film-video"
+          controls
+          playsinline
+          preload="metadata"
+          poster="assets/renders/Bund_01.jpg"
+        >
+          <source src="assets/video/Shanghai_1935_Intro.mp4" type="video/mp4" />
+          您的浏览器暂不支持 HTML5 视频播放，请直接下载观看。
+        </video>
+      </div>
+      <div class="stage-controlbar">
+        <div class="presets-row" id="filmChapters">
+          <button class="preset-btn active" data-seek="0">片头序幕 0:00</button>
+          <button class="preset-btn" data-seek="5.2">01 江面破晓 0:05</button>
+          <button class="preset-btn" data-seek="22.8">02 汇丰与海关 0:23</button>
+          <button class="preset-btn" data-seek="40.9">03 外滩电车 0:41</button>
+          <button class="preset-btn" data-seek="62.8">04 南京路口 1:03</button>
+          <button class="preset-btn" data-seek="82.0">05 沿江北望 1:22</button>
+        </div>
+        <a class="tool-btn" href="assets/video/Shanghai_1935_Intro.mp4" download="Shanghai_1935_Intro.mp4">
+          ↓ 下载 1080p 短片
+        </a>
       </div>
     </div>
   </section>

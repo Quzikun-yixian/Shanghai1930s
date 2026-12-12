@@ -219,6 +219,33 @@ document.getElementById('pinCardClose').addEventListener('click', () => {
 });
 
 /* ============================================================================
+   DOCUMENTARY FILM CHAPTER SEEK
+   ============================================================================ */
+
+const introVideo = document.getElementById('introVideo');
+const filmChapterBtns = document.querySelectorAll('#filmChapters .preset-btn');
+
+if (introVideo && filmChapterBtns.length) {
+  filmChapterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sec = parseFloat(btn.dataset.seek || '0');
+      introVideo.currentTime = sec;
+      introVideo.play().catch(() => {});
+      filmChapterBtns.forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  introVideo.addEventListener('timeupdate', () => {
+    const t = introVideo.currentTime;
+    let activeBtn = filmChapterBtns[0];
+    filmChapterBtns.forEach(btn => {
+      if (t >= parseFloat(btn.dataset.seek || '0') - 0.15) activeBtn = btn;
+    });
+    filmChapterBtns.forEach(b => b.classList.toggle('active', b === activeBtn));
+  });
+}
+
+/* ============================================================================
    GALLERY & FULLSCREEN LIGHTBOX
    ============================================================================ */
 
