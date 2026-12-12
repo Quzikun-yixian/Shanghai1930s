@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>江海晨光 · 上海外滩，约 1935 年 | 3D 场景与光追渲染展</title>
+  <meta name="description" content="1935 年上海外滩历史风貌 3D 建模与 Blender Cycles 光线追踪渲染互动展：包含 360° 光追全景漫游、WebGL 实时 3D 场景交互与七幅高清渲染画卷。" />
+  <meta property="og:title" content="江海晨光 · 上海外滩，约 1935 年" />
+  <meta property="og:description" content="360° Cycles 光追全景、实时 WebGL 3D 漫游与外滩历史建筑渲染展廊。" />
+  <meta property="og:image" content="assets/renders/Bund_01.jpg" />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="nav" id="topNav">
+    <a href="#hero" class="nav-brand">
+      <div class="nav-seal">滬</div>
+      <div>
+        <div class="nav-title">江海晨光 · 1935</div>
+        <div class="nav-sub">SHANGHAI BUND RECONSTRUCTION</div>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="#panorama">360° 光追全景</a>
+      <a href="#explorer3d">实时 3D 漫游</a>
+      <a href="#gallery">光影画卷</a>
+      <a href="#landmarks">建筑志</a>
+      <a href="#specs">技术规格</a>
+      <a href="#explorer3d" class="nav-cta" id="navJump3d">进入 3D 场景</a>
+    </nav>
+  </header>
+
+  <!-- Cinematic Hero -->
+  <section class="hero" id="hero">
+    <div class="hero-backdrop">
+      <div class="hero-img-wrap">
+        <img class="hero-img" src="assets/renders/Bund_01.jpg" alt="江海晨光 · 1935 年上海外滩全景渲染" />
+        <div class="hero-vignette"></div>
+      </div>
+    </div>
+
+    <!-- Interactive Architectural Pins over Hero Panorama (upper skyline band, zero overlap with hero text) -->
+    <div class="hero-pins" aria-label="外滩建筑热点导览">
+      <button class="hero-pin" style="left: 31.5%; top: 30%;" data-pin="hsbc">
+        <span class="hero-pin-dot"></span><span>汇丰银行大楼</span>
+      </button>
+      <button class="hero-pin" style="left: 55.2%; top: 20%;" data-pin="customs">
+        <span class="hero-pin-dot"></span><span>江海关大钟楼</span>
+      </button>
+      <button class="hero-pin" style="left: 88.5%; top: 34%;" data-pin="sassoon">
+        <span class="hero-pin-dot"></span><span>沙逊大厦</span>
+      </button>
+      <button class="hero-pin" style="left: 69.5%; top: 45%;" data-pin="pier">
+        <span class="hero-pin-dot"></span><span>黄浦轮渡与码头</span>
+      </button>
+    </div>
+
+    <aside class="hero-pin-card" id="heroPinCard" aria-live="polite">
+      <div class="hero-pin-card-head">
+        <div>
+          <div class="hero-pin-card-tag" id="pinCardTag">THE BUND · NO.12</div>
+          <h3 id="pinCardTitle">汇丰银行大楼</h3>
+        </div>
+        <button class="hero-pin-close" id="pinCardClose" aria-label="关闭卡片">✕</button>
+      </div>
+      <p id="pinCardDesc"></p>
+    </aside>
+
+    <div class="hero-content">
+      <div>
+        <div class="hero-kicker">Blender 5.2 Cycles · AgX · 1:1 历史风貌建模</div>
+        <h1>江海晨光</h1>
+        <div class="hero-subtitle">上海外滩 · 约 1935 年</div>
+        <p class="hero-desc">
+          以 1930 年代中期历史影像与建筑测绘资料为蓝本，按米制 1:1 重建外滩万国建筑博览群、雨后电车街景与黄浦江晨雾。支持 360° Cycles 光追全景沉浸体验与实时 WebGL 3D 自由漫游。
+        </p>
+        <div class="hero-actions">
+          <a href="#panorama" class="btn btn-primary">体验 360° 光追全景</a>
+          <a href="#explorer3d" class="btn btn-secondary" id="heroStart3d">开启实时 3D 漫游</a>
+          <a href="#gallery" class="btn btn-secondary">浏览 7 幅渲染画卷</a>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <div class="stat-val">1,167</div>
+          <div class="stat-lbl">场景对象（16 组集合）</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val">823 万</div>
+          <div class="stat-lbl">实例化三角面总数</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val">360° × 3</div>
+          <div class="stat-lbl">Cycles 路径追踪全景</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val">7.25 MB</div>
+          <div class="stat-lbl">Draco 网页端 3D 模型</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 1: 360° Cycles Path-Traced Panorama Tour -->
+  <section class="section" id="panorama">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">01 / IMMERSIVE CYCLES 360° PANORAMA</div>
+        <h2 class="section-title">360° 光追沉浸全景</h2>
+      </div>
+      <p class="section-lead">
+        由 Blender Cycles 直接渲染的三组 3072×1536 等距柱状全景，保留完整晨光反射、大气透视与雨后路面光泽。拖拽即可 360° 环视外滩，滚轮缩放焦距。
+      </p>
+    </div>
+
+    <div class="stage-shell" id="panoShell">
+      <div class="stage-canvas-wrap" id="panoCanvasWrap">
+        <div class="stage-topbar">
+          <div class="stage-badge">
+            <span class="stage-badge-dot"></span>
+            <span id="panoLabel">机位 01 · 黄浦江心（-75m, -138m, 9.5m）</span>
+            <span style="color: var(--gold); font-family: var(--mono);" id="panoCompass">N 000°</span>
+          </div>
+          <div class="stage-tools">
+            <button class="tool-btn active" id="panoAutoBtn">⟳ 自动环视</button>
+            <button class="tool-btn" id="panoResetBtn">↺ 重置视角</button>
+            <button class="tool-btn" id="panoFullBtn">⛶ 全屏</button>
+          </div>
+        </div>
+        <div class="stage-hint">左键拖拽 360° 环视 · 滚轮/双指缩放视野</div>
+      </div>
+
+      <div class="stage-controlbar">
+        <div class="pano-tabs" role="tablist">
+          <button class="pano-tab active" data-pano="river" role="tab" aria-selected="true">
+            <img src="assets/panoramas/pano_river.jpg" alt="黄浦江心全景缩略图" loading="lazy" />
+            <div>
+              <div class="pano-tab-num">VIEWPOINT 01</div>
+              <div class="pano-tab-name">黄浦江心</div>
+              <div class="pano-tab-sub">江面帆船、渡轮与万国建筑群全景</div>
+            </div>
+          </button>
+          <button class="pano-tab" data-pano="tram" role="tab" aria-selected="false">
+            <img src="assets/panoramas/pano_tram.jpg" alt="外滩电车街口全景缩略图" loading="lazy" />
+            <div>
+              <div class="pano-tab-num">VIEWPOINT 02</div>
+              <div class="pano-tab-name">外滩电车街口</div>
+              <div class="pano-tab-sub">雨后路面、216 路电车与汇丰廊柱</div>
+            </div>
+          </button>
+          <button class="pano-tab" data-pano="aerial" role="tab" aria-selected="false">
+            <img src="assets/panoramas/pano_aerial.jpg" alt="钟楼高空全景缩略图" loading="lazy" />
+            <div>
+              <div class="pano-tab-num">VIEWPOINT 03</div>
+              <div class="pano-tab-name">钟楼高空鸟瞰</div>
+              <div class="pano-tab-sub">48 米高空俯瞰外滩岸线与晨雾</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Real-Time WebGL 3D Scene Explorer -->
+  <section class="section" id="explorer3d">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">02 / REAL-TIME WEBGL 3D EXPLORER</div>
+        <h2 class="section-title">实时 3D 场景漫游</h2>
+      </div>
+      <p class="section-lead">
+        基于 Three.js 与 Draco 几何压缩技术，将原 174 MB 完整场景优化为 7.25 MB 网页实时模型。自由旋转缩放、一键切换五组原工程机位，或切换晨光 / 暮霭 / 建筑白模模式。
+      </p>
+    </div>
+
+    <div class="stage-shell" id="viewerShell">
+      <div class="stage-canvas-wrap" id="viewerCanvasWrap">
+        <!-- Load overlay -->
+        <div class="viewer-overlay" id="viewerOverlay">
+          <img class="viewer-overlay-preview" src="assets/renders/Bund_03.jpg" alt="" />
+          <div style="font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; color: var(--gold);">
+            DRACO GLB · 7.25 MB · 63 MATERIALS
+          </div>
+          <h3 style="font-family: var(--serif); font-size: 26px; letter-spacing: 0.08em;">
+            加载 1935 上海外滩完整 3D 场景
+          </h3>
+          <p style="max-width: 440px; font-size: 13.5px; color: var(--text-muted);">
+            含汇丰银行、江海关、沙逊大厦、外滩电车、黄浦船队及街区建筑，支持自由轨道漫游与一键镜头飞越。
+          </p>
+          <button class="btn btn-primary" id="load3dBtn">立即加载实时 3D 模型</button>
+          <div class="progress-track" id="progressTrack" style="display: none;">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="viewer-status" id="viewerStatus"></div>
+        </div>
+
+        <div class="stage-topbar">
+          <div class="stage-badge">
+            <span class="stage-badge-dot" style="background: var(--gold);"></span>
+            <span id="cam3dLabel">实时 3D · 机位 01 黄浦江上</span>
+          </div>
+          <div class="stage-tools">
+            <div class="mode-group" role="group" aria-label="光照模式">
+              <button class="mode-btn active" data-mode="morning">晨光</button>
+              <button class="mode-btn" data-mode="dusk">暮霭</button>
+              <button class="mode-btn" data-mode="clay">白模</button>
+            </div>
+            <button class="tool-btn active" id="pins3dBtn">◈ 地标标注</button>
+            <button class="tool-btn" id="orbit3dBtn">⟳ 自动巡航</button>
+            <button class="tool-btn" id="full3dBtn">⛶ 全屏</button>
+          </div>
+        </div>
+
+        <div class="markers-3d" id="markers3d"></div>
+
+        <div class="info-3d-toast" id="info3dToast">
+          <h4 id="info3dTitle"></h4>
+          <p id="info3dDesc"></p>
+        </div>
+
+        <div class="stage-hint">左键旋转 · 右键平移 · 滚轮缩放 · 点击地标飞越特写</div>
+      </div>
+
+      <div class="stage-controlbar">
+        <div class="presets-row" id="presets3d">
+          <button class="preset-btn active" data-preset="0">01 黄浦江上</button>
+          <button class="preset-btn" data-preset="1">02 外滩电车</button>
+          <button class="preset-btn" data-preset="2">03 沿江北望</button>
+          <button class="preset-btn" data-preset="3">04 六时二十分</button>
+          <button class="preset-btn" data-preset="4">05 华懋饭店</button>
+          <button class="preset-btn" data-preset="5">06 鸟瞰全景</button>
+        </div>
+        <div style="font-family: var(--mono); font-size: 11.5px; color: var(--text-muted);" id="telemetry3d">
+          CAM: (-150, 13, 199)
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: 7-Plate Cycles Render Gallery -->
+  <section class="section" id="gallery">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">03 / CYCLES RENDERED FOLIO</div>
+        <h2 class="section-title">光影画卷 · 七幅渲染成图</h2>
+      </div>
+      <p class="section-lead">
+        全部画幅均采用 Cycles 路径追踪、AgX 色彩管理与合成器景深薄雾（Mist + Fog Glow）输出。点击任意作品进入高清全屏灯箱鉴赏细节。
+      </p>
+    </div>
+
+    <div class="gallery-grid" id="galleryGrid"></div>
+  </section>
+
+  <!-- Section 4: Historical Architecture Notes -->
+  <section class="section" id="landmarks">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">04 / ARCHITECTURAL MONOGRAPH</div>
+        <h2 class="section-title">外滩建筑志</h2>
+      </div>
+      <p class="section-lead">
+        场景核心沿中山东一路（旧称外滩）展开，忠实勾勒 1935 年远东最具代表性的新古典主义与装饰艺术（Art Deco）天际线。
+      </p>
+    </div>
+
+    <div class="landmarks-grid">
+      <article class="landmark-card">
+        <div class="landmark-no">THE BUND · NO. 12</div>
+        <h3>汇丰银行大楼</h3>
+        <div class="landmark-en">HSBC Building · 1923</div>
+        <p>
+          公和洋行设计的新古典主义杰作，以六根科林斯巨柱门廊、铜绿穹顶及门前一对铜狮闻名，曾被誉为「从苏伊士运河到远东白令海峡最讲究的建筑」。
+        </p>
+      </article>
+      <article class="landmark-card">
+        <div class="landmark-no">THE BUND · NO. 13</div>
+        <h3>江海关大楼</h3>
+        <div class="landmark-en">Customs House · 1927</div>
+        <p>
+          与汇丰银行毗邻，高耸的四面大钟塔楼是外滩天际线的视觉锚点。场景定格在清晨六时二十分，钟盘与仿希腊多立克柱廊在低角度晨光下层次分明。
+        </p>
+      </article>
+      <article class="landmark-card">
+        <div class="landmark-no">THE BUND · NO. 19</div>
+        <h3>汇中饭店</h3>
+        <div class="landmark-en">Palace Hotel · 1908</div>
+        <p>
+          矗立于南京路口南侧的文艺复兴风格红砖石砌建筑，屋顶双亭阁与连续拱券窗廊与北侧沙逊大厦隔街相望，构成南京路口经典城市门户。
+        </p>
+      </article>
+      <article class="landmark-card">
+        <div class="landmark-no">THE BUND · NO. 20</div>
+        <h3>沙逊大厦（华懋饭店）</h3>
+        <div class="landmark-en">Sassoon House / Cathay Hotel · 1929</div>
+        <p>
+          芝加哥学派与装饰艺术风格典范，19 米高墨绿色金字塔铜顶耸立于外滩北段，是 1930 年代远东第一高楼与上海滩摩登地标。
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Section 5: Technical Specifications & Credits -->
+  <section class="section" id="specs">
+    <div class="section-header">
+      <div>
+        <div class="section-eyebrow">05 / PRODUCTION SPECIFICATIONS</div>
+        <h2 class="section-title">技术规格与参考来源</h2>
+      </div>
+      <p class="section-lead">
+        全程序化 Python 建模脚本结合 Cycles 物理渲染与 WebGL Draco 轻量化管线，兼顾电影级画质与网页即时分享。
+      </p>
+    </div>
+
+    <div class="specs-grid">
+      <div class="spec-box">
+        <h3>建模与渲染管线</h3>
+        <table class="spec-table">
+          <tr><th>制作环境</th><td>Blender 5.2.4 · Python 自动化构建脚本</td></tr>
+          <tr><th>空间尺度</th><td>1:1 米制建模（+X 沿江向北 · +Y 内陆 · 水面 Z ≈ −2.89m）</td></tr>
+          <tr><th>场景规模</th><td>16 个集合 · 1,167 个对象 · 63 组材质</td></tr>
+          <tr><th>几何面数</th><td>独立网格 382 万三角面 · 含实例约 823 万三角面</td></tr>
+          <tr><th>离线渲染</th><td>Cycles 路径追踪 · AgX 色彩空间 · Mist + Fog Glow 合成</td></tr>
+          <tr><th>网页 3D 管线</th><td>Three.js WebGL · Draco 几何压缩（174.6 MB → 7.25 MB）</td></tr>
+        </table>
+      </div>
+
+      <div class="spec-box">
+        <h3>历史参考与开源许可</h3>
+        <ul class="ref-list">
+          <li>
+            <strong>历史影像参考：</strong>Virtual Shanghai（<a href="https://www.virtualshanghai.net/Photos/Images?ID=32798" target="_blank" rel="noopener">外滩北望 #32798</a>、<a href="https://www.virtualshanghai.net/Photos/Images?ID=32850" target="_blank" rel="noopener">外滩明信片 #32850</a>）及布里斯托大学历史照片项目（<a href="https://hpcbristol.net/visual/JM-s47" target="_blank" rel="noopener">约 1936 年外滩全景 JM-s47</a>）。
+          </li>
+          <li>
+            <strong>建筑形制资料：</strong>上海市民政局<a href="https://mzj.sh.gov.cn/lnb-wsws/20200518/MZ_LNB12_9104.html" target="_blank" rel="noopener">外滩建筑介绍</a>与<a href="https://m.thepaper.cn/baijiahao_13557347" target="_blank" rel="noopener">海关大楼修缮记录</a>。
+          </li>
+          <li>
+            <strong>环境天空素材：</strong>Poly Haven <a href="https://polyhaven.com/a/kloppenheim_06_puresky" target="_blank" rel="noopener">Kloppenheim 06 (Pure Sky)</a>（Greg Zaal 摄影，Jarod Guest 处理，CC0 许可）。
+          </li>
+          <li>
+            <strong>说明：</strong>历史照片仅作形态参考，未直接打包为贴图；场景网格与其余程序材质均由项目脚本独立生成。
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fullscreen Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="渲染大图预览">
+    <div class="lb-top">
+      <div class="lb-counter" id="lbCounter">PLATE 01 / 07</div>
+      <div style="display: flex; gap: 10px;">
+        <button class="tool-btn" id="lbZoomBtn">🔍 放大细节</button>
+        <button class="tool-btn" id="lbCloseBtn">✕ 关闭 (ESC)</button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <button class="lb-nav lb-prev" id="lbPrev" aria-label="上一张">‹</button>
+      <img class="lb-img" id="lbImg" src="" alt="" />
+      <button class="lb-nav lb-next" id="lbNext" aria-label="下一张">›</button>
+    </div>
+    <div class="lb-bottom">
+      <div>
+        <div class="lb-title" id="lbTitle"></div>
+        <div class="lb-caption" id="lbCaption"></div>
+      </div>
+      <div class="lb-meta" id="lbMeta"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p><strong>江海晨光 · 上海外滩，约 1935 年</strong></p>
+    <p style="margin-top: 6px;">Blender 5.2 Cycles 渲染 · 360° 光追全景 · Three.js 实时 3D 托管展</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

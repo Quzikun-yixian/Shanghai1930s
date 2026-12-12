@@ -1,0 +1,11 @@
+# Heavy local source assets (kept locally, excluded from GitHub Pages repo)
+*.blend
+*.blend1
+Shanghai_1935.glb
+source/*.hdr
+previews/*.png
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+__pycache__/
