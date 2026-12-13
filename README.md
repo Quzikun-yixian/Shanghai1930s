@@ -2,6 +2,25 @@
 
 打开 [Shanghai_1935.blend](Shanghai_1935.blend) 查看可编辑场景。该文件在 Blender 5.2.4 中制作和验证，已内嵌天空，所有招牌已转为网格。单独复制这个文件即可继续制作。
 
+## 淞沪会战 · 1937
+
+[打开 1937 年互动场景](https://quzikun-yixian.github.io/Shanghai1930s/1937.html) · [返回 1935 年外滩](https://quzikun-yixian.github.io/Shanghai1930s/#explorer3d)
+
+机群与烟火的动画长 36 秒，可循环观看。拖动环视，滚轮或双指缩放，拖动底部时间轴可定位到任意时刻。按空格暂停或继续，数字键 1 至 4 切换视角，R 键回到当前机位。环境音为合成音效，默认静音。浏览器启用减少动态效果时，页面从暂停状态开始。
+
+画面沿用 1935 年的建筑、街景和船只。天空中的日军轰炸机采用原创艺术造型。飞行路径、场景时间与烟火位置为历史情境演绎，不能据此判断某次空袭的经过或建筑受损位置。历史背景参考[国家档案局的上海抗战档案介绍](https://www.saac.gov.cn/daj/xwdt/202009/8bf331194d1a4d40a81cdffa440b8eaf.shtml)和[上海党史网的八一三淞沪抗战资料](https://www.ccphistory.org.cn/shds/shhm/content/5abb466d-00b4-4e54-9d48-cde970ca0297.html)。
+
+网页与本地工程共享 [动画数据](assets/1937/sequence.json)。网页复用外滩网格及 Cycles 烘焙贴图，叠加动态三维机群、按深度排序的烟雾粒子、火光和江面倒影。部署两版时保留同级的 HTML、CSS、JS 文件和整个 `assets/` 目录，使用 HTTP 服务访问。浏览器需支持 WebGL 2。
+
+本地可编辑工程为 [Shanghai_1937.blend](Shanghai_1937.blend)，和原工程一样不随网站发布。Blender 时间轴共 864 帧，24 fps，四台相机在第 1、217、433、649 帧切换。用 F12 查看完整烟火效果。工程使用 Cycles 程序体积材质，网页使用实时粒子和独立音轨，两者画面会有差异。
+
+如需从原工程重建，在项目根目录执行以下命令。第一条重新生成 1937 年工程和网页机群模型，会覆盖这两个同名文件。第二条仅用于重新计算网页烟雾贴图，需要 NumPy、SciPy 和 Pillow。
+
+```powershell
+blender -b Shanghai_1935.blend --python-exit-code 1 -P source/scene_1937.py
+python source/clouds_1937.py
+```
+
 ## 网页 3D 漫游
 
 [在 GitHub Pages 查看可旋转的外滩](https://quzikun-yixian.github.io/Shanghai1930s/#explorer3d)。进入场景时默认选择「光追烘焙」，点下方机位按钮可以回到渲染时的构图。可用「晨光」「暮霭」和「白模」切换到常规实时着色。

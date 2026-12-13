@@ -1319,3 +1319,20 @@ a:hover {
   #viewerShell .tool-btn { font-size: 11px; }
   #viewerShell .marker-3d { font-size: 10px; padding: 4px; }
 }
+
+/* The original exhibit remains the landing page. */
+.nav .nav-links { margin-left:auto; margin-right:clamp(16px,2vw,32px) }
+.era-link { border:1px solid #ce815c90; color:#edbc98; padding:8px 13px; font-size:13px; white-space:nowrap; letter-spacing:.06em; border-radius:4px; background:#45271c60 }
+.era-entry { display:inline-block; margin-top:10px; font-size:14px; color:#eab08f; letter-spacing:.06em }
+.era-link:hover,.era-entry:hover { color:#ffe4cc }
+@media(max-width:1160px) {
+  .nav .nav-links { gap:15px }
+  .nav .nav-links .nav-cta { display:none }
+}
+@media(max-width:540px) {
+  .nav-sub { display:none }
+  .nav-brand { gap:7px }
+  .nav-title { font-size:14px; letter-spacing:.04em }
+  .era-link { font-size:12px; padding:7px; letter-spacing:0 }
+}
+@media(max-width:360px) { .era-link span { display:none } }
