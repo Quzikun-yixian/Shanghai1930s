@@ -1,3 +1,4 @@
+import { SHOTS, frameCamera, batchStreet, createBakedLight } from './baked.js?v=cycles2';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -136,16 +137,6 @@ const PANORAMAS = {
   }
 };
 
-// Blender (x, y, z) -> glTF Y-up (x, z, -y)
-const PRESETS_3D = [
-  { name: '01 黄浦江上', pos: [-150, 12.8, 199], target: [2, 15, 0], fov: 44 },
-  { name: '02 外滩电车', pos: [-88, 1.8, 26.5], target: [3, 4.6, -5], fov: 44 },
-  { name: '03 沿江北望', pos: [-134, 53, 115], target: [97, 22, 0], fov: 46 },
-  { name: '04 六时二十分', pos: [93, 56, 126], target: [11, 54, -10], fov: 36 },
-  { name: '05 华懋饭店', pos: [139, 14, 112], target: [244, 24, 0], fov: 52 },
-  { name: '06 鸟瞰全景', pos: [215, 76, 185], target: [15, 16, 0], fov: 46 }
-];
-
 const LANDMARKS_3D = [
   {
     name: '汇丰银行大楼',
@@ -156,30 +147,30 @@ const LANDMARKS_3D = [
   },
   {
     name: '江海关大钟楼',
-    pos: [12, 74, -22],
+    pos: [30.5, 74, -9.83],
     camPos: [88, 52, 118],
-    camTarget: [12, 50, -16],
+    camTarget: [30.5, 51, -10],
     desc: '外滩 13 号（1927 年建），四面钟塔高耸入云，指针定格在清晨六时二十分。'
   },
   {
     name: '汇中饭店',
-    pos: [188, 36, -24],
+    pos: [214, 37, -5],
     camPos: [132, 18, 92],
-    camTarget: [195, 22, -16],
+    camTarget: [214, 22, -7],
     desc: '外滩 19 号（1908 年建），红砖石砌文艺复兴风格，矗立于南京路口南侧。'
   },
   {
     name: '沙逊大厦（华懋饭店）',
-    pos: [248, 76, -26],
+    pos: [268, 76, -15],
     camPos: [150, 28, 116],
-    camTarget: [246, 38, -20],
+    camTarget: [268, 38, -15],
     desc: '外滩 20 号（1929 年建），墨绿色金字塔顶 Art Deco 摩天楼，当年远东第一高楼。'
   },
   {
-    name: '216 路有轨电车',
-    pos: [-52, 5.5, 18],
+    name: '216 号有轨电车',
+    pos: [-65, 5.5, 18.83],
     camPos: [-86, 2.2, 27],
-    camTarget: [-45, 3.8, 12],
+    camTarget: [-65, 2.35, 18.83],
     desc: '上海英商电车 1 路「外滩—静安寺」，车侧带有「雙妹牌花露水」民国复古广告牌。'
   }
 ];
@@ -531,353 +522,272 @@ window.addEventListener('keydown', (e) => {
   const orbitBtn = document.getElementById('orbit3dBtn');
   const fullBtn = document.getElementById('full3dBtn');
 
-  let initialized = false;
-  let visible = true;
-  let showPins = true;
-  let autoOrbit = false;
-  let scene, camera, renderer, controls;
-  let keySun, hemiLight, fillLight;
-  let morningSkyTex = null;
-  let morningEnvTex = null;
-  let modelRoot = null;
-  const origMaterials = new Map();
-  const clayMaterial = new THREE.MeshStandardMaterial({
-    color: 0xe3dccf,
-    roughness: 0.86,
-    metalness: 0.04
-  });
-
-  // Smooth camera fly-to animation state
-  let flyAnim = null;
-  const markerEls = [];
-
-  function startFlyTo(posArr, targetArr, fov = 45, label = '') {
-    if (!camera || !controls) return;
-    flyAnim = {
-      startTime: performance.now(),
-      duration: 1150,
-      fromPos: camera.position.clone(),
-      toPos: new THREE.Vector3(...posArr),
-      fromTarget: controls.target.clone(),
-      toTarget: new THREE.Vector3(...targetArr),
-      fromFov: camera.fov,
-      toFov: fov
+  let visible = true, dirty = true, loading = false;
+  let scene, camera, renderer, controls, modelRoot, baked;
+  let keySun, hemiLight, fillLight, skyTex;
+  let mode = 'baked', shot = 0, showPins = false, orbit = false, flight = null;
+  let lens = SHOTS[0].lens, shift = SHOTS[0].shift;
+  const parts = [], markers = [];
+  const clay = new THREE.MeshStandardMaterial({color:0xe3dccf, roughness:.86, metalness:.04});
+  const markDirty = () => { dirty = true; };
+  function updateLens() {
+    frameCamera(camera,lens,shift,wrap.clientWidth / Math.max(wrap.clientHeight,1));
+    markDirty();
+  }
+  function activate(button, on) {
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-pressed',String(on));
+  }
+  function setOrbit(on) {
+    orbit = on;
+    activate(orbitBtn,on);
+    if (controls) controls.autoRotate = on;
+  }
+  function flyTo(p, name, index) {
+    setOrbit(false);
+    toastEl.classList.remove('show');
+    presetBtns.forEach((btn,i)=>activate(btn, i===index));
+    camLabel.textContent = name;
+    flight = {
+      start:performance.now(), from:camera.position.clone(), to:new THREE.Vector3(...p.pos),
+      origin:controls.target.clone(), target:new THREE.Vector3(...p.target),
+      fromLens:lens, lens:p.lens, fromShift:shift, shift:p.shift
     };
-    if (label) camLabel.textContent = `实时 3D · ${label}`;
+    // Clear residual drag velocities before flying to a precise lens position.
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+    markDirty();
   }
-
-  function applyAtmosphere(mode) {
-    if (!scene || !modelRoot) return;
-    modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-
-    if (mode === 'morning') {
-      scene.background = morningSkyTex || new THREE.Color(0x9fb4c8);
-      scene.environment = morningEnvTex;
-      scene.environmentIntensity = 0.85;
-      scene.fog = new THREE.FogExp2(0xcbbca9, 0.00105);
-      renderer.toneMappingExposure = 1.04;
-      keySun.intensity = 3.2;
-      keySun.color.setHex(0xffb473);
-      hemiLight.color.setHex(0xbad2ef);
-      hemiLight.groundColor.setHex(0x6e5d4b);
-      hemiLight.intensity = 0.95;
-      fillLight.intensity = 0.55;
-      restoreMaterials(1.0);
-    } else if (mode === 'dusk') {
-      scene.background = new THREE.Color(0x0f1626);
-      scene.environment = morningEnvTex;
-      scene.environmentIntensity = 0.18;
-      scene.fog = new THREE.FogExp2(0x131c30, 0.00145);
-      renderer.toneMappingExposure = 1.15;
-      keySun.intensity = 0.45;
-      keySun.color.setHex(0x7c9fe0);
-      hemiLight.color.setHex(0x2d4370);
-      hemiLight.groundColor.setHex(0x1e1611);
-      hemiLight.intensity = 0.42;
-      fillLight.intensity = 0.18;
-      restoreMaterials(3.4); // Boost glowing windows & street lamps!
-    } else if (mode === 'clay') {
-      scene.background = new THREE.Color(0x1a1e24);
-      scene.environment = null;
-      scene.environmentIntensity = 0.0;
-      scene.fog = new THREE.FogExp2(0x1a1e24, 0.0008);
-      renderer.toneMappingExposure = 1.02;
-      keySun.intensity = 2.4;
-      keySun.color.setHex(0xfff5e8);
-      hemiLight.color.setHex(0xdde6f2);
-      hemiLight.groundColor.setHex(0x555860);
-      hemiLight.intensity = 1.05;
-      fillLight.intensity = 0.65;
-      modelRoot.traverse(obj => {
-        if (obj.isMesh) obj.material = clayMaterial;
-      });
-    }
-  }
-
-  function restoreMaterials(emissiveBoost = 1.0) {
-    if (!modelRoot) return;
-    modelRoot.traverse(obj => {
-      if (!obj.isMesh) return;
-      const orig = origMaterials.get(obj.uuid);
-      if (!orig) return;
-      obj.material = orig;
-      const mats = Array.isArray(orig) ? orig : [orig];
-      mats.forEach(m => {
-        if (m && m.userData && typeof m.userData.baseEmissiveIntensity === 'number') {
-          m.emissiveIntensity = m.userData.baseEmissiveIntensity * emissiveBoost;
-        }
-      });
-    });
-  }
-
-  function setup3DMarkers() {
-    markersContainer.innerHTML = '';
-    markerEls.length = 0;
+  function setupMarkers() {
     LANDMARKS_3D.forEach(lm => {
-      const btn = document.createElement('button');
-      btn.className = 'marker-3d';
-      btn.textContent = lm.name;
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        autoOrbit = false;
-        orbitBtn.classList.remove('active');
-        startFlyTo(lm.camPos, lm.camTarget, 42, lm.name);
+      const el = document.createElement('button');
+      el.className = 'marker-3d';
+      el.textContent = lm.name;
+      el.hidden = true;
+      el.addEventListener('click', () => {
+        flyTo({pos:lm.camPos,target:lm.camTarget,lens:42,shift:0},lm.name,-1);
         toastTitle.textContent = lm.name;
         toastDesc.textContent = lm.desc;
         toastEl.classList.add('show');
       });
-      markersContainer.appendChild(btn);
-      markerEls.push({ el: btn, worldPos: new THREE.Vector3(...lm.pos) });
+      markersContainer.appendChild(el);
+      markers.push({el, pos:new THREE.Vector3(...lm.pos)});
     });
   }
-
-  function update3DMarkers() {
-    if (!camera || !markerEls.length) return;
+  const point = new THREE.Vector3();
+  function positionMarkers() {
     const w = wrap.clientWidth, h = wrap.clientHeight;
-    const proj = new THREE.Vector3();
-    for (const item of markerEls) {
-      if (!showPins) {
-        item.el.style.display = 'none';
-        continue;
-      }
-      proj.copy(item.worldPos).project(camera);
-      if (proj.z > 1 || proj.z < -1 || proj.x < -0.92 || proj.x > 0.92 || proj.y < -0.92 || proj.y > 0.92) {
-        item.el.style.display = 'none';
-      } else {
-        const px = THREE.MathUtils.clamp((proj.x * 0.5 + 0.5) * w, 72, w - 72);
-        const py = THREE.MathUtils.clamp((-proj.y * 0.5 + 0.5) * h, 68, h - 56);
-        item.el.style.display = 'block';
-        item.el.style.left = `${px}px`;
-        item.el.style.top = `${py}px`;
+    for (const {el,pos} of markers) {
+      point.copy(pos).project(camera);
+      el.hidden = !showPins || Math.abs(point.z)>1 || Math.abs(point.x)>.94 || Math.abs(point.y)>.94;
+      if (!el.hidden) {
+        el.style.left = THREE.MathUtils.clamp((point.x*.5+.5)*w,72,w-72)+'px';
+        el.style.top = THREE.MathUtils.clamp((.5-point.y*.5)*h,65,h-54)+'px';
       }
     }
   }
+  function showMode(next) {
+    mode = next;
+    const film = mode==='baked', night = mode==='dusk', white = mode==='clay';
+    modeBtns.forEach(btn=>activate(btn,btn.dataset.mode===mode));
+    if (baked) baked.dome.visible = film;
+    scene.background = film ? null : night ? new THREE.Color(0x0f1626) : white
+      ? new THREE.Color(0x1a1e24) : skyTex || new THREE.Color(0x9fb4c8);
+    scene.environment = film || white ? null : skyTex;
+    scene.environmentIntensity = night ? .18 : .85;
+    scene.fog = film ? null : new THREE.FogExp2(
+      night ? 0x131c30 : white ? 0x1a1e24 : 0xcbbca9,
+      night ? .00145 : white ? .0008 : .00105
+    );
+    renderer.toneMappingExposure = night ? 1.15 : 1.04;
+    keySun.intensity = night ? .45 : white ? 2.4 : 3.2;
+    keySun.color.setHex(night ? 0x7c9fe0 : white ? 0xfff5e8 : 0xffb473);
+    hemiLight.color.setHex(night ? 0x2d4370 : white ? 0xdde6f2 : 0xbad2ef);
+    hemiLight.groundColor.setHex(night ? 0x1e1611 : white ? 0x555860 : 0x6e5d4b);
+    hemiLight.intensity = night ? .42 : white ? 1.05 : .95;
+    fillLight.intensity = night ? .18 : white ? .65 : .55;
+    for (const {obj,base} of parts) {
+      base.emissiveIntensity = base.userData.baseEmissiveIntensity * (night ? 3.4 : 1);
+      obj.material = film ? baked.materialFor(base) : white ? clay : base;
+    }
+    markDirty();
+  }
+  let bakePromise;
+  async function enableBake() {
+    if (!bakePromise) bakePromise = createBakedLight(scene,markDirty);
+    try {
+      baked = await bakePromise;
+      if (mode!=='baked') return;
+      showMode('baked');
+      await baked.select(shot);
+    } catch (err) {
+      if (!baked) bakePromise = null;
+      if (mode!=='baked') return;
+      console.warn('Cycles lighting unavailable',err);
+      if (!baked) showMode('morning');
+      camLabel.textContent = baked ? '使用立面烘焙 · 点击机位重试' : '使用实时晨光 · 点击光追烘焙重试';
+    }
+  }
 
-  function bootViewer() {
-    if (initialized) return;
-    initialized = true;
-    loadBtn.style.display = 'none';
-    progressTrack.style.display = 'block';
-    statusEl.textContent = '初始化 WebGL 引擎与晨光天空...';
-
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x8da4bb);
-    scene.fog = new THREE.FogExp2(0xcbbca9, 0.00105);
-
-    camera = new THREE.PerspectiveCamera(44, wrap.clientWidth / wrap.clientHeight, 0.5, 3200);
-    camera.position.set(...PRESETS_3D[0].pos);
-
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  // Queue frames while moving, but leave the GPU idle on a still frame.
+  function animate() {
+    requestAnimationFrame(animate);
+    if (!visible || !modelRoot) return;
+    if (flight) {
+      const t = Math.min(1,(performance.now()-flight.start)/1150);
+      const f = t*t*(3-2*t);
+      camera.position.lerpVectors(flight.from,flight.to,f);
+      controls.target.lerpVectors(flight.origin,flight.target,f);
+      lens = THREE.MathUtils.lerp(flight.fromLens,flight.lens,f);
+      shift = THREE.MathUtils.lerp(flight.fromShift,flight.shift,f);
+      updateLens();
+      if (t>=1) flight = null;
+    }
+    // Keep the free orbit above the ground, including after a wheel zoom.
+    controls.maxPolarAngle = Math.acos(THREE.MathUtils.clamp(
+      (.58-controls.target.y)/Math.max(controls.getDistance(),1),-.97,.97));
+    controls.update();
+    if (!dirty) return;
+    renderer.render(scene,camera);
+    positionMarkers();
+    telemetryEl.textContent = 'CAM: ('+camera.position.toArray().map(Math.round).join(', ')+')';
+    dirty = false;
+  }
+  function setupScene() {
+    renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    renderer.setSize(wrap.clientWidth,wrap.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     wrap.appendChild(renderer.domElement);
-
-    controls = new OrbitControls(camera, renderer.domElement);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(44,1,.22,3200);
+    camera.position.set(...SHOTS[shot].pos);
+    updateLens();
+    controls = new OrbitControls(camera,renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
-    controls.maxPolarAngle = Math.PI * 0.495;
-    controls.minDistance = 8;
+    controls.dampingFactor = .28;
+    controls.rotateSpeed = .44;
+    controls.maxPolarAngle = Math.PI*.59;
+    controls.minDistance = 3;
     controls.maxDistance = 780;
-    controls.target.set(...PRESETS_3D[0].target);
+    controls.autoRotateSpeed = .55;
+    controls.target.set(...SHOTS[shot].target);
     controls.update();
-
-    controls.addEventListener('start', () => {
-      flyAnim = null;
+    controls.addEventListener('change',markDirty);
+    controls.addEventListener('start',()=>{
+      flight = null;
+      setOrbit(false);
       toastEl.classList.remove('show');
     });
-
-    // Lighting matched to cinema.py (Low amber morning sun)
-    keySun = new THREE.DirectionalLight(0xffb473, 3.2);
-    // cinema.py sun dir (-0.89, 0.4, -0.247) in Blender -> light position in glTF Y-up: (+0.89, +0.247, +0.4)
-    keySun.position.set(267, 74, 120);
-    scene.add(keySun);
-
-    hemiLight = new THREE.HemisphereLight(0xbad2ef, 0x6e5d4b, 1.05);
-    scene.add(hemiLight);
-
-    fillLight = new THREE.DirectionalLight(0x88b0dc, 0.65);
-    fillLight.position.set(-180, 110, -140);
-    scene.add(fillLight);
-
-    // Load project's Kloppenheim morning skybox
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    new THREE.TextureLoader().load('assets/sky_morning.jpg', (tex) => {
+    keySun = new THREE.DirectionalLight(0xffb473,3.2);
+    keySun.position.set(267,74,120);
+    hemiLight = new THREE.HemisphereLight(0xbad2ef,0x6e5d4b,1.05);
+    fillLight = new THREE.DirectionalLight(0x88b0dc,.65);
+    fillLight.position.set(-180,110,-140);
+    scene.add(keySun,hemiLight,fillLight);
+    new THREE.TextureLoader().load('assets/sky_morning.jpg',tex=>{
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
-      morningSkyTex = tex;
-      morningEnvTex = pmrem.fromEquirectangular(tex).texture;
-      scene.background = morningSkyTex;
-      scene.environment = morningEnvTex;
-      pmrem.dispose();
+      skyTex = tex;
+      if (mode!=='baked') showMode(mode);
     });
-
-    // Load Draco-compressed GLB
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
-    dracoLoader.setDecoderConfig({ type: 'wasm' });
-
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.setDRACOLoader(dracoLoader);
-
-    gltfLoader.load(
-      'assets/models/Shanghai_1935_web.glb',
-      (gltf) => {
-        modelRoot = gltf.scene;
-        modelRoot.traverse(obj => {
-          if (obj.isMesh) {
-            origMaterials.set(obj.uuid, obj.material);
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach(m => {
-              if (!m) return;
-              m.userData = m.userData || {};
-              m.userData.baseEmissiveIntensity = m.emissiveIntensity ?? 1.0;
-              if (m.name && m.name.includes('水')) {
-                m.roughness = Math.min(m.roughness ?? 0.2, 0.18);
-                m.metalness = Math.max(m.metalness ?? 0.2, 0.25);
-              }
-            });
-          }
-        });
-        scene.add(modelRoot);
-        setup3DMarkers();
-        applyAtmosphere('morning');
-        progressFill.style.width = '100%';
-        statusEl.textContent = '场景加载完成';
-        setTimeout(() => overlay.classList.add('hidden'), 260);
-      },
-      (xhr) => {
-        if (xhr.lengthComputable) {
-          const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
-          const mb = (xhr.loaded / 1048576).toFixed(1);
-          const totalMb = (xhr.total / 1048576).toFixed(1);
-          progressFill.style.width = `${pct}%`;
-          statusEl.textContent = `正在下载 3D 模型 ${mb} / ${totalMb} MB (${pct}%)`;
-        } else {
-          const mb = (xhr.loaded / 1048576).toFixed(1);
-          statusEl.textContent = `正在加载 3D 模型 ${mb} MB...`;
-        }
-      },
-      (err) => {
-        console.error('GLB load error:', err);
-        statusEl.textContent = '模型加载失败，请刷新页面或检查网络连接。';
-        loadBtn.style.display = 'inline-flex';
-        loadBtn.textContent = '重试加载 3D 模型';
-        initialized = false;
-      }
-    );
-
-    // Resize & visibility observers
-    const ro = new ResizeObserver(() => {
-      const w = wrap.clientWidth, h = wrap.clientHeight;
-      if (!w || !h) return;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    });
-    ro.observe(wrap);
-
-    const io = new IntersectionObserver((entries) => {
-      visible = entries[0].isIntersecting;
-    }, { threshold: 0.02 });
-    io.observe(wrap);
-
-    let frameTick = 0;
-    function animate() {
-      requestAnimationFrame(animate);
-      if (!visible) return;
-
-      if (flyAnim) {
-        const t = Math.min(1, (performance.now() - flyAnim.startTime) / flyAnim.duration);
-        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-        camera.position.lerpVectors(flyAnim.fromPos, flyAnim.toPos, ease);
-        controls.target.lerpVectors(flyAnim.fromTarget, flyAnim.toTarget, ease);
-        camera.fov = THREE.MathUtils.lerp(flyAnim.fromFov, flyAnim.toFov, ease);
-        camera.updateProjectionMatrix();
-        if (t >= 1) flyAnim = null;
-      } else if (autoOrbit) {
-        controls.autoRotate = true;
-        controls.autoRotateSpeed = 0.55;
-      } else {
-        controls.autoRotate = false;
-      }
-
-      controls.update();
-      renderer.render(scene, camera);
-      update3DMarkers();
-
-      if (++frameTick % 12 === 0) {
-        const p = camera.position;
-        telemetryEl.textContent = `CAM: (${Math.round(p.x)}, ${Math.round(p.y)}, ${Math.round(p.z)})`;
-      }
-    }
+    new ResizeObserver(()=>{
+      if (!wrap.clientWidth || !wrap.clientHeight) return;
+      renderer.setSize(wrap.clientWidth,wrap.clientHeight);
+      updateLens();
+    }).observe(wrap);
+    new IntersectionObserver(([entry])=>{
+      visible = entry.isIntersecting;
+      markDirty();
+    }).observe(wrap);
+    setupMarkers();
     animate();
   }
 
-  // Controls bindings
-  loadBtn.addEventListener('click', bootViewer);
-  document.getElementById('heroStart3d').addEventListener('click', () => setTimeout(bootViewer, 350));
-  document.getElementById('navJump3d').addEventListener('click', () => setTimeout(bootViewer, 350));
-
-  // Auto-boot when scrolled into view so visitors immediately get live 3D without extra click
-  const autoBootIO = new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting) {
-      bootViewer();
-      autoBootIO.disconnect();
+  async function bootViewer() {
+    if (loading || modelRoot) return;
+    loading = true;
+    loadBtn.style.display = 'none';
+    progressTrack.style.display = 'block';
+    statusEl.textContent = '正在加载模型、晨光与江面倒影…';
+    const draco = new DRACOLoader();
+    try {
+      if (!renderer) setupScene();
+      draco.setDecoderPath('assets/vendor/three-0.170.0/draco/');
+      draco.setWorkerLimit(3);
+      const loader = new GLTFLoader().setDRACOLoader(draco);
+      const lighting = enableBake();
+      const gltf = await loader.loadAsync('assets/models/Shanghai_1935_web.glb?v=18',xhr=>{
+        if (xhr.lengthComputable) progressFill.style.width = Math.round(80*xhr.loaded/xhr.total)+'%';
+      });
+      batchStreet(gltf.scene);
+      gltf.scene.traverse(obj=>{
+        if (!obj.isMesh) return;
+        const base = obj.material;
+        base.userData.baseEmissiveIntensity = base.emissiveIntensity ?? 1;
+        parts.push({obj,base});
+      });
+      statusEl.textContent = '正在对齐烘焙光影…';
+      progressFill.style.width = '90%';
+      await lighting;
+      modelRoot = gltf.scene;
+      scene.add(modelRoot);
+      showMode(mode);
+      renderer.render(scene,camera);
+      progressFill.style.width = '100%';
+      statusEl.textContent = '场景加载完成';
+      overlay.classList.add('hidden');
+    } catch (error) {
+      console.error('Viewer failed',error);
+      statusEl.textContent = '加载失败，请检查网络或 WebGL 支持后重试。';
+      loadBtn.style.display = 'inline-flex';
+      loadBtn.textContent = '重试加载';
+      if (modelRoot) scene.remove(modelRoot);
+      modelRoot = null;
+      parts.length = 0;
+    } finally {
+      loading = false;
+      draco.dispose();
     }
-  }, { rootMargin: '120px' });
-  autoBootIO.observe(shell);
+  }
 
-  presetBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (!initialized) bootViewer();
-      const idx = Number(btn.dataset.preset);
-      const p = PRESETS_3D[idx];
-      if (!p) return;
-      presetBtns.forEach(b => b.classList.toggle('active', b === btn));
-      toastEl.classList.remove('show');
-      startFlyTo(p.pos, p.target, p.fov, p.name);
+  loadBtn.addEventListener('click',bootViewer);
+  const observer = new IntersectionObserver(([entry])=>{
+    if (entry.isIntersecting) {
+      observer.disconnect();
+      bootViewer();
+    }
+  },{rootMargin:'160px'});
+  observer.observe(shell);
+  presetBtns.forEach((btn,i)=>{
+    activate(btn,i===shot);
+    btn.addEventListener('click',()=>{
+      if (!modelRoot) { bootViewer(); return; }
+      shot = i;
+      const target = SHOTS[shot];
+      flyTo(target,target.name,i);
+      if (mode==='baked') enableBake();
     });
   });
-
-  modeBtns.forEach(btn => {
-    btn.addEventListener('click', () => applyAtmosphere(btn.dataset.mode));
+  modeBtns.forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if (!modelRoot) return;
+      camLabel.textContent = SHOTS[shot].name;
+      mode = btn.dataset.mode;
+      if (mode==='baked') enableBake();
+      else showMode(mode);
+    });
   });
-
-  pinsBtn.addEventListener('click', () => {
+  pinsBtn.addEventListener('click',()=>{
     showPins = !showPins;
-    pinsBtn.classList.toggle('active', showPins);
+    activate(pinsBtn,showPins);
     if (!showPins) toastEl.classList.remove('show');
+    markDirty();
   });
-
-  orbitBtn.addEventListener('click', () => {
-    autoOrbit = !autoOrbit;
-    orbitBtn.classList.toggle('active', autoOrbit);
-  });
-
-  fullBtn.addEventListener('click', () => {
+  orbitBtn.addEventListener('click',()=>setOrbit(!orbit));
+  fullBtn.addEventListener('click',()=>{
     if (!document.fullscreenElement) shell.requestFullscreen?.();
     else document.exitFullscreen?.();
   });

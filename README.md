@@ -2,6 +2,19 @@
 
 打开 [Shanghai_1935.blend](Shanghai_1935.blend) 查看可编辑场景。该文件在 Blender 5.2.4 中制作和验证，已内嵌天空，所有招牌已转为网格。单独复制这个文件即可继续制作。
 
+## 网页 3D 漫游
+
+[在 GitHub Pages 查看可旋转的外滩](https://quzikun-yixian.github.io/Shanghai1930s/#explorer3d)。进入场景时默认选择「光追烘焙」，点下方机位按钮可以回到渲染时的构图。可用「晨光」「暮霭」和「白模」切换到常规实时着色。
+
+网页使用真实的三维网格。前五个机位使用展廊中同名的 Cycles 渲染图，第六个机位单独渲染。着色器按每个表面的位置和拍摄深度决定可用的光影，转到画面以外时使用独立烘焙的立面、屋顶、天空及日照阴影。背面、反射和遮挡区域会随视角变化，和从该角度重新运行 Cycles 的结果有差异。
+
+网页文件可独立部署，保留 `index.html`、`styles.css`、`app.js`、`baked.js` 与 `assets/`。网页使用 Draco 压缩版 GLB，模型和光影贴图分开下载，浏览器需支持 WebGL 2。下面两条命令仅用于从本地 Blender 工程重新生成网页资源。改动相机或模型时，需要同步更新 `baked.js` 的机位数据和展廊前五张成图，再重新生成深度图。
+
+```powershell
+blender -b Shanghai_1935.blend -P source/export_glb.py -- --web
+blender -b Shanghai_1935.blend -P source/bake_web.py
+```
+
 ## 取景与渲染
 
 在时间轴切换第 1 至 5 帧，按 **F12** 渲染当前机位。数字小键盘 **0** 进出相机视角。五帧分别对应独立构图，人物、车辆和船只保持静止。

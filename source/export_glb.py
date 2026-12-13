@@ -2,6 +2,8 @@
 import bpy as b
 from pathlib import Path
 import numpy as np
+import sys
+web = '--web' in sys.argv
 dst=Path(__file__).resolve().parent.parent/'Shanghai_1935.glb'
 s=b.context.scene;s.frame_set(1)
 # Use one procedural stone tone on each face, with metre-scale box UVs ready for tiling.
@@ -17,7 +19,22 @@ for m in b.data.materials:
     if 'Motorman' in m.name:
         bs.inputs['Alpha'].default_value=.26
         m.surface_render_method='BLENDED'
-for mesh in b.data.meshes:
+# Use --web for the exhibition. Keep instancing, but simplify the moving
+# highlights on the water. 18-bit positions retain cm-scale details on 2 km
+# of road and quays. The web shaders use world coordinates rather than UVs.
+options = {}
+if web:
+    dst = dst.parent / 'assets' / 'models' / 'Shanghai_1935_web.glb'
+    river = next(o for o in s.objects if o.name.startswith('黄浦江 •'))
+    mod = river.modifiers.new('Web water', 'DECIMATE')
+    mod.ratio = .025
+    b.context.view_layer.objects.active = river
+    b.ops.object.modifier_apply(modifier=mod.name)
+    options = dict(export_draco_mesh_compression_enable=True,
+                   export_draco_mesh_compression_level=8,
+                   export_draco_position_quantization=18,
+                   export_draco_normal_quantization=10)
+for mesh in ([] if web else b.data.meshes):
     if not mesh.users:continue
     v=np.empty((len(mesh.vertices),3),np.float32)
     mesh.vertices.foreach_get('co',v.ravel())
@@ -34,5 +51,5 @@ for mesh in b.data.meshes:
     tex.uv.foreach_set('vector',uv.astype('f').ravel())
     mesh.update()
 print('UV projection complete',flush=True)
-result=b.ops.export_scene.gltf(filepath=str(dst),export_format='GLB',export_apply=False,export_normals=True,export_animations=False,export_texcoords=True,export_yup=True,export_cameras=False,export_lights=False,export_skins=False,export_morph=False,export_materials='EXPORT')
+result=b.ops.export_scene.gltf(filepath=str(dst),export_format='GLB',export_apply=False,export_normals=True,export_animations=False,export_texcoords=not web,export_yup=True,export_cameras=False,export_lights=False,export_skins=False,export_morph=False,export_materials='EXPORT',**options)
 print(result,dst,dst.stat().st_size,flush=True)

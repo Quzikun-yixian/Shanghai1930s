@@ -11,13 +11,13 @@
   <meta property="og:type" content="website" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="styles.css?v=cycles2" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "./assets/vendor/three-0.170.0/three.module.min.js",
+        "three/addons/": "./assets/vendor/three-0.170.0/"
       }
     }
   </script>
@@ -106,8 +106,8 @@
           <div class="stat-lbl">Cycles 路径追踪全景</div>
         </div>
         <div class="stat-item">
-          <div class="stat-val">7.25 MB</div>
-          <div class="stat-lbl">Draco 网页端 3D 模型</div>
+          <div class="stat-val">11.44 MB</div>
+          <div class="stat-lbl">Draco 模型（不含贴图）</div>
         </div>
       </div>
     </div>
@@ -220,10 +220,10 @@
     <div class="section-header">
       <div>
         <div class="section-eyebrow">02 / REAL-TIME WEBGL 3D EXPLORER</div>
-        <h2 class="section-title">实时 3D 场景漫游</h2>
+        <h2 class="section-title">光影漫游 · 3D 外滩</h2>
       </div>
       <p class="section-lead">
-        基于 Three.js 与 Draco 几何压缩技术，将原 174 MB 完整场景优化为 7.25 MB 网页实时模型。自由旋转缩放、一键切换五组原工程机位，或切换晨光 / 暮霭 / 建筑白模模式。
+        拖动视角，绕看晨光中的外滩。默认使用 Cycles 烘焙光影，六个机位可近看钟楼、走近电车或俯瞰江岸。也可切换实时晨光、暮霭与白模。
       </p>
     </div>
 
@@ -231,35 +231,36 @@
       <div class="stage-canvas-wrap" id="viewerCanvasWrap">
         <!-- Load overlay -->
         <div class="viewer-overlay" id="viewerOverlay">
-          <img class="viewer-overlay-preview" src="assets/renders/Bund_03.jpg" alt="" />
+          <img class="viewer-overlay-preview" src="assets/renders/Bund_01.jpg" alt="" />
           <div style="font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; color: var(--gold);">
-            DRACO GLB · 7.25 MB · 63 MATERIALS
+            CYCLES · 6 VIEWS · 3D
           </div>
           <h3 style="font-family: var(--serif); font-size: 26px; letter-spacing: 0.08em;">
-            加载 1935 上海外滩完整 3D 场景
+            江海晨光 · 1935
           </h3>
           <p style="max-width: 440px; font-size: 13.5px; color: var(--text-muted);">
-            含汇丰银行、江海关、沙逊大厦、外滩电车、黄浦船队及街区建筑，支持自由轨道漫游与一键镜头飞越。
+            加载 3D 模型与烘焙光影，完成后可自由旋转、平移与缩放。
           </p>
           <button class="btn btn-primary" id="load3dBtn">立即加载实时 3D 模型</button>
           <div class="progress-track" id="progressTrack" style="display: none;">
             <div class="progress-fill" id="progressFill"></div>
           </div>
-          <div class="viewer-status" id="viewerStatus"></div>
+          <div class="viewer-status" role="status" id="viewerStatus"></div>
         </div>
 
         <div class="stage-topbar">
           <div class="stage-badge">
             <span class="stage-badge-dot" style="background: var(--gold);"></span>
-            <span id="cam3dLabel">实时 3D · 机位 01 黄浦江上</span>
+            <span id="cam3dLabel">01 黄浦江上</span>
           </div>
           <div class="stage-tools">
             <div class="mode-group" role="group" aria-label="光照模式">
-              <button class="mode-btn active" data-mode="morning">晨光</button>
+              <button class="mode-btn active" data-mode="baked" aria-pressed="true">光追烘焙</button>
+              <button class="mode-btn" data-mode="morning">晨光</button>
               <button class="mode-btn" data-mode="dusk">暮霭</button>
               <button class="mode-btn" data-mode="clay">白模</button>
             </div>
-            <button class="tool-btn active" id="pins3dBtn">◈ 地标标注</button>
+            <button class="tool-btn" aria-pressed="false" id="pins3dBtn">◈ 地标标注</button>
             <button class="tool-btn" id="orbit3dBtn">⟳ 自动巡航</button>
             <button class="tool-btn" id="full3dBtn">⛶ 全屏</button>
           </div>
@@ -272,7 +273,7 @@
           <p id="info3dDesc"></p>
         </div>
 
-        <div class="stage-hint">左键旋转 · 右键平移 · 滚轮缩放 · 点击地标飞越特写</div>
+        <div class="stage-hint">拖动旋转 · 滚轮或双指缩放</div>
       </div>
 
       <div class="stage-controlbar">
@@ -375,7 +376,7 @@
           <tr><th>场景规模</th><td>16 个集合 · 1,167 个对象 · 63 组材质</td></tr>
           <tr><th>几何面数</th><td>独立网格 382 万三角面 · 含实例约 823 万三角面</td></tr>
           <tr><th>离线渲染</th><td>Cycles 路径追踪 · AgX 色彩空间 · Mist + Fog Glow 合成</td></tr>
-          <tr><th>网页 3D 管线</th><td>Three.js WebGL · Draco 几何压缩（174.6 MB → 7.25 MB）</td></tr>
+          <tr><th>网页 3D 管线</th><td>Three.js · Draco 几何压缩 · Cycles 多视角投影与日照阴影烘焙</td></tr>
         </table>
       </div>
 
@@ -427,6 +428,6 @@
     <p style="margin-top: 6px;">Blender 5.2 Cycles 渲染 · 360° 光追全景 · Three.js 实时 3D 托管展</p>
   </footer>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=cycles2"></script>
 </body>
 </html>
